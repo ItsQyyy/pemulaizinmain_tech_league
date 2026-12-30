@@ -1,15 +1,13 @@
 <!--
 Sync Impact Report
-- Version change: uninitialized template -> 1.0.0
+- Version change: 1.0.0 -> 2.0.0
 - Modified principles:
-  - [PRINCIPLE_1_NAME] -> I. Zero-Hallucination Math & Deterministic Execution (NON-NEGOTIABLE)
-  - [PRINCIPLE_2_NAME] -> II. Mandatory Human-in-the-Loop (HITL) & Zero Unauthorized Writes (NON-NEGOTIABLE)
-  - [PRINCIPLE_3_NAME] -> III. Bounded Self-Healing Data Treatment & Episodic Memory
-  - [PRINCIPLE_4_NAME] -> IV. Glass-Box Observability & Auditable Multi-Agent Orchestration
-  - [PRINCIPLE_5_NAME] -> V. MVP Simplicity & Competition Sprint Discipline
-- Added sections:
-  - Architecture & Technology Stack
-  - MVP Guardrails & Development Workflow
+  - I. Zero-Hallucination Math & Deterministic Execution (NON-NEGOTIABLE) -> expanded with Decimal/pandas mandate, numeric(15,2) ban on float, and updated Gemini/Groq env-configured models
+  - II. Mandatory Human-in-the-Loop (HITL) & Zero Unauthorized Writes (NON-NEGOTIABLE) -> II. Mandatory Human-in-the-Loop (HITL) & Atomic Approval Governance (NON-NEGOTIABLE) (updated to atomic DB functions approve_action/reject_action with JWT-only reviewer identity and owner/ops_manager RBAC)
+  - III. Bounded Self-Healing Data Treatment & Episodic Memory -> consolidated into V. Bounded Self-Healing, Glass-Box Observability & MVP Discipline; replaced by III. Strict Role Boundaries & Phase-Scoped Execution (NON-NEGOTIABLE)
+  - IV. Glass-Box Observability & Auditable Multi-Agent Orchestration -> consolidated into V; replaced by IV. Mandatory Verification Gates & Anti-AI Slop UI Discipline (NON-NEGOTIABLE)
+  - V. MVP Simplicity & Competition Sprint Discipline -> V. Bounded Self-Healing, Glass-Box Observability & MVP Discipline
+- Added sections: None (updated existing Architecture & Technology Stack and Development Workflow & Quality Gates to match PRD_PERLICA.md and AGENTS.md)
 - Removed sections: None
 - Follow-up TODOs: None
 -->
@@ -20,73 +18,75 @@ Sync Impact Report
 
 ### I. Zero-Hallucination Math & Deterministic Execution (NON-NEGOTIABLE)
 
-- Primary LLM MUST be Google Gemini (`gemini-2.5-flash` via `google-genai`) with Groq (`llama-3.3-70b-versatile`) configured as a low-latency fallback using native tool calling.
-- Agents MUST NEVER fabricate, estimate, or calculate financial figures, aggregations, profit margins, growth/downturn rates, causal metrics, or what-if outcomes in plain text.
-- All financial aggregations, margins, causal checks, and what-if scenario simulations MUST execute via verified database tools (`get_cashflow_history`, `analyze_income_expense_trend`) or the isolated Python sandbox (`execute_analysis_code`) enforcing a strict 5-second timeout.
-- **Rationale**: MSME bookkeeping and financial diagnostics require 100% arithmetic accuracy; plain-text LLM arithmetic introduces hallucinations that invalidate business decisions.
+- LLMs MUST NEVER calculate, estimate, or fabricate financial figures, aggregations, net profit, profit margins, growth/downturn rates, causal deltas, or what-if outcomes in free-form text.
+- All financial arithmetic, aggregations, causal attributions, and what-if simulations MUST execute via tested deterministic Python functions (`decimal.Decimal` / `pandas`) or the isolated restricted Python runner (`execute_analysis_code`) enforcing AST validation, strict import allowlists, and a hard 5-second timeout (`SANDBOX_TIMEOUT_SECONDS=5`).
+- All monetary values MUST use `Decimal` (2 decimal places) in Python and `numeric(15,2)` in PostgreSQL; `float` MUST NOT be used for general ledger balances.
+- Primary LLM MUST be Google Gemini (`GEMINI_MODEL`, default `gemini-3.5-flash-lite` or `gemini-2.5-flash` via `google-genai`) with Groq (`GROQ_MODEL`, default `openai/gpt-oss-120b`) configured as an automatic low-latency fallback using native tool calling.
+- **Rationale**: MSME bookkeeping and financial diagnostics require 100% arithmetic precision; plain-text LLM calculation introduces hallucinations that invalidate business decisions.
 
-### II. Mandatory Human-in-the-Loop (HITL) & Zero Unauthorized Writes (NON-NEGOTIABLE)
+### II. Mandatory Human-in-the-Loop (HITL) & Atomic Approval Governance (NON-NEGOTIABLE)
 
-- Zero unauthorized writes: AI agents MUST NEVER directly execute permanent inserts or updates to `ledger` or `cashflow_insights`.
-- Every permanent insert or update to `ledger` or `cashflow_insights` (including journal postings and budget/category adjustments) MUST be queued in `pending_actions` via `create_pending_action` with status `WAITING_APPROVAL` and MUST ONLY be executed through `POST /api/v1/agent/approve/{action_id}` after explicit approval by a Business Owner or Operations Manager.
-- Every approval and executed agent action MUST write an immutable record to `audit_logs` capturing the action reference and approver identity.
-- **Rationale**: AI lacks full field context and human empathy for final business policy; mandatory approval gating and immutable audit trails preserve MSME governance and accountability.
+- AI agents MUST NEVER execute direct `INSERT` or `UPDATE` statements against `ledger` or `cashflow_insights`.
+- All permanent mutations (double-entry journal postings, ambiguous transaction clarifications, budget adjustments, and policy recommendations) MUST be staged in `pending_actions` with status `WAITING_APPROVAL`.
+- Staged actions MUST ONLY be executed via atomic PostgreSQL PL/pgSQL functions (`public.approve_action` and `public.reject_action`) using `SELECT ... FOR UPDATE` row locking and exact `SUM(debit) == SUM(credit)` validation upon explicit approval by an authenticated `owner` or `ops_manager`.
+- Reviewer identity MUST be derived exclusively from verified JWT claims (`current_user.user_id`) and MUST NEVER be trusted from client request bodies or query parameters.
+- Every approval, rejection, and automated agent action MUST write an immutable, append-only record to `audit_logs`.
+- **Rationale**: AI lacks full operational context and human accountability; atomic database gating prevents double-approval race conditions, unbalanced journals, and unauthorized writes even across Render Free Tier restarts.
 
-### III. Bounded Self-Healing Data Treatment & Episodic Memory
+### III. Strict Role Boundaries & Phase-Scoped Execution (NON-NEGOTIABLE)
 
-- The Data Engineer Agent's autonomous self-healing cleaning loop (`run_cleaning_script`) MUST be capped at a maximum of 3 retries per run; if validation still fails after 3 attempts, the agent MUST stop and surface the structured validation error rather than retrying indefinitely.
-- Ambiguous transactions lacking a definitive category MUST trigger a LangGraph HITL interrupt checkpoint to request user clarification instead of guessing silently.
-- Confirmed categorization rules from user clarifications MUST be persisted to `episodic_memory` via `save_episodic_rule` so subsequent runs reuse those rules without repeating the same clarification prompt.
-- **Rationale**: Capping retries prevents unbounded latency and memory exhaustion on the 512 MB backend tier, while episodic memory converts human feedback into durable automation.
+- Parallel engineering across the 4 team roles (`BE`, `FE`, `DB`, `QA`) MUST strictly obey the Exclusive Zone and Restricted Zone folder ownership defined in `PRD_PERLICA.md` Section 7.2:
+  - **`BE`**: Exclusive `backend/app/**`, `backend/pyproject.toml`, `backend/Dockerfile`, `backend/.env.example`; MUST NOT touch `frontend/**`, `backend/supabase/migrations/**`, or `backend/scripts/**`.
+  - **`FE`**: Exclusive `frontend/src/pages/**`, `frontend/src/components/features/**`, `frontend/src/hooks/**`, `frontend/src/App.tsx`; MUST NOT touch `backend/**`, `frontend/src/components/ui/**`, `frontend/src/mocks/**`, or `frontend/src/types/contracts.ts`.
+  - **`DB`**: Exclusive `backend/supabase/migrations/**`, `backend/supabase/local/**`, `backend/docker-compose.local.yml`, `docs/erd_notes.md`; MUST NOT touch `frontend/**`, `backend/app/**`, or `backend/scripts/**`.
+  - **`QA`**: Exclusive `docs/contracts/**`, `frontend/src/types/contracts.ts`, `frontend/src/mocks/**`, `frontend/src/lib/**`, `frontend/src/components/ui/**`, `frontend/src/components/shared/**`, `backend/scripts/**`, `backend/tests/**`; MUST NOT touch `backend/supabase/migrations/**` or internal logic of `backend/app/**`.
+- AI coding agents MUST execute ONLY the specific Phase (or Role within a Phase) explicitly requested by the user (e.g., `"Phase 1 - Role BE"`). Upon completing and verifying that requested scope, the agent MUST STOP and wait for the next user instruction; advancing to subsequent phases or modifying another role's scope without explicit instruction is prohibited.
+- Direct commits or pushes to `main` are prohibited; all work MUST use `<type>/<role>-<short-feature-name>` branches reviewed and merged exclusively by the Repo Owner.
+- **Rationale**: Hard folder isolation and phase-stop discipline eliminate merge conflicts across four parallel engineers and prevent runaway AI edits outside authorized scope.
 
-### IV. Glass-Box Observability & Auditable Multi-Agent Orchestration
+### IV. Mandatory Verification Gates & Anti-AI Slop UI Discipline (NON-NEGOTIABLE)
 
-- Multi-agent orchestration MUST run on LangGraph with three clearly separated specialist roles: Data Engineer Agent (self-healing cleaning loop), Economist Agent (database tools and dynamic Python sandbox), and Business Advisor Agent (task decomposition and policy recommendations).
-- Inter-agent reasoning steps, tool invocations, HITL interrupts, and approval transitions MUST stream to the frontend in real time via Server-Sent Events (SSE) to render the Glass-Box Reasoning Trace.
-- Backend API payloads and structured agent outputs MUST be validated with Pydantic v2, and frontend API integration MUST use strict TypeScript types.
-- **Rationale**: Real-time reasoning transparency builds user trust in AI recommendations, while strict schema typing prevents integration regressions between backend and frontend.
+- After completing any **Backend, DB, or QA-Backend** task, agents and engineers MUST run `ruff check .` and `pytest` inside `backend/` and ensure 100% pass before stopping or opening a PR.
+- After completing any **Frontend or QA-UI** task, agents and engineers MUST run `npm run lint` and `npm run build` (`tsc -b && vite build`) inside `frontend/` and verify every item in the **Pre-Flight Self-Audit Checklist (`PRD_PERLICA.md` Section 5.8)**.
+- Any task touching UI, web pages, user-facing copy, or code comments MUST follow the `antislop` rules in `AGENTS.md`: load the workspace-local `.agents/skills/antislop*/SKILL.md` skills directly, resolve `during`/`after` mode in strict order (explicit session instruction -> global preference -> ask), and enforce the monochromatic `zinc` palette, `tabular-nums` on all financial/code values, 4 Mandatory UI States (*Ideal, Skeleton Loading, Empty State, Error State*), zero emojis/em dashes, zero `any` types, zero `transition-all`, and zero placebo controls.
+- Tasks with no UI, copy, interface, or comment surface MUST NOT load `antislop` or ask the mode question.
+- **Rationale**: Automated build/lint/test gates combined with strict UI hygiene guarantee production-ready, accessible, hallucination-free deliverables on every phase increment.
 
-### V. MVP Simplicity & Competition Sprint Discipline
+### V. Bounded Self-Healing, Glass-Box Observability & MVP Discipline
 
-- All ingestion, analytics, and demonstration workflows MUST use synthetic (dummy) data only; live bank integrations, physical POS hardware integrations, and post-MVP enterprise features MUST NOT be introduced during the MVP sprint.
-- Code MUST remain modular, statically typed, and resource-conscious so the frontend deploys cleanly on Vercel Hobby and the backend runs reliably within Render Free Tier's 512 MB RAM ceiling before January 6, 2027.
-- Architectural additions MUST map directly to the 5 core MVP features defined in `docs/perlica.md`; unnecessary abstractions or heavy runtime dependencies are prohibited.
-- **Rationale**: Staying focused on MVP scope and free-tier resource constraints guarantees a stable, verifiable live deployment for TECH LEAGUE 2026.
+- The Data Engineer Agent's autonomous self-healing cleaning loop MUST be capped at a maximum of 3 retry iterations (`SELF_HEAL_MAX_RETRIES=3`). Rows lacking clear amounts or categories MUST be held as `'ambiguous'` and queued as `clarify_transaction` without fabricating values; confirmed categorization rules MUST persist to `episodic_memory`.
+- Multi-agent orchestration MUST run on LangGraph `1.x` across three clearly separated specialist roles (Data Engineer Agent, Economist Agent, Business Advisor Agent) with real-time Glass-Box Reasoning Trace streamed via Server-Sent Events (SSE) conforming to the standard event schema and NEVER leaking API keys, database URLs, or raw system prompts.
+- Strict separation of concerns MUST be maintained: `frontend/` MUST call Supabase strictly for browser auth sessions (`supabase.auth`) and MUST route all data and agent operations to `backend/` FastAPI using Bearer JWTs; `frontend/` MUST NOT query or mutate financial Supabase tables directly.
+- All ingestion, analytics, and demonstration workflows MUST use synthetic datasets only and stay well within Vercel Hobby and Render Free Tier (512 MB RAM) budgets ahead of the January 6, 2027 competition deadline.
+- **Rationale**: Bounded retries, real-time SSE transparency, and strict MVP scoping protect free-tier stability while building user trust in AI-assisted financial governance.
 
 ## Architecture & Technology Stack
 
-`docs/perlica.md` is the canonical product and technical source of truth for PERLICA. All implementations MUST conform to the following stack boundaries:
+`PRD_PERLICA.md` and `AGENTS.md` are the canonical execution and governance references for PERLICA. All implementations MUST conform to the following stack boundaries:
 
-- **Backend (`backend/`)**: Python 3.11+, FastAPI, Uvicorn, LangGraph (Data Engineer Agent, Economist Agent, Business Advisor Agent), Pydantic v2, Server-Sent Events (SSE) for Glass-Box Reasoning Trace, `google-genai` (`gemini-2.5-flash`), `groq` (`llama-3.3-70b-versatile`), `pandas`/`numpy`/`scipy`, `supabase-py`, and `python-dotenv`.
-- **Core Agent & Governance Endpoints**: `/api/v1/agent/plan`, `/api/v1/agent/approve/{action_id}`, `/api/v1/agent/what-if`, plus SSE endpoints for real-time Glass-Box Trace streaming.
-- **Frontend (`frontend/`)**: Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Lucide React, and Recharts.
-- **Database**: Supabase PostgreSQL 15+ using UUID primary keys across exactly 7 core tables:
-  1. `users`
-  2. `transactions`
-  3. `ledger`
-  4. `cashflow_insights`
-  5. `pending_actions`
-  6. `episodic_memory`
-  7. `audit_logs`
-- **Deployment Targets**: Vercel Hobby (frontend) and Render Free Tier with 512 MB RAM (backend).
+- **Architecture**: Separated Monorepo (`frontend/` + `backend/`) with 4-role RBAC (`owner`, `ops_manager`, `finance_staff`, `field_staff`) enforced in both FastAPI dependencies and PostgreSQL Row Level Security (RLS).
+- **Backend (`backend/`)**: Python 3.12+ (`uv`), FastAPI 0.115+, Uvicorn, Pydantic v2, `pydantic-settings`, LangGraph `1.x`, `google-genai`, `groq`, `asyncpg` (`user_tx` for RLS reads, `service_tx` for authorized mutations), `pyjwt[crypto]`, `structlog`, RFC 7807 `application/problem+json` error handling, `pandas`, `numpy`, `scipy`, `openpyxl`, `decimal.Decimal`, and isolated `subprocess` Python sandbox.
+- **Frontend (`frontend/`)**: Vite 8 + React 19 + TypeScript SPA, React Router v7 (`react-router-dom`), Tailwind CSS v4, Shadcn UI / Radix UI, Lucide Icons, Recharts, React Hook Form + Zod, `@supabase/supabase-js` (auth session only). Strict TypeScript with zero `any` and centralized contracts in `frontend/src/types/contracts.ts`.
+- **Database**: Supabase PostgreSQL 15+ with UUID primary keys, RLS enabled across all tables (`users`, `roles`, `user_roles`, `transactions`, `upload_batches`, `ledger`, `cashflow_insights`, `pending_actions`, `episodic_memory`, `audit_logs`, `agent_runs`), append-only triggers on `audit_logs` and `ledger`, and atomic PL/pgSQL RPCs (`approve_action`, `reject_action`) granted exclusively to `service_role`.
+- **Deployment Targets**: Vercel Hobby (`frontend/`) and Render Free Tier 512 MB RAM (`backend/`).
 
-## MVP Guardrails & Development Workflow
+## Development Workflow & Quality Gates
 
-- **Data & Scope Boundaries**: Use synthetic/dummy datasets exclusively. Defer live bank/POS webhooks, SAK EMKM PDF/Excel exports, offline-first PWA support, and container-level E2B sandboxes to post-competition phases.
-- **Memory & Execution Budgets**: Keep backend worker memory footprint well below 512 MB RAM; avoid loading unbounded datasets into memory, enforce the 5-second Python sandbox timeout, and enforce the 3-retry self-healing loop limit.
-- **Verification & Quality Gates**:
-  - Every `/speckit.plan` document MUST pass a Constitution Check confirming Zero-Hallucination Math, HITL Approval Gating, Audit Logging, Bounded Self-Healing, and 512 MB RAM deployability.
-  - Core endpoints (`/api/v1/agent/plan`, `/api/v1/agent/approve/{action_id}`, `/api/v1/agent/what-if`) and the Groq fallback path MUST be tested via Swagger UI / automated tests (and Apache JMeter where applicable) prior to live demo deployment.
-  - Live deployments on Vercel and Render MUST be smoke-tested and stable before the January 6, 2027 deadline.
+- **Execution Protocol**: All engineering work follows the 6-Phase parallel workflow in `PRD_PERLICA.md` Section 9. Agents MUST stop immediately after completing and verifying the single requested Phase/Role.
+- **Mandatory Verification Commands**:
+  - Backend / DB / QA-Backend: `ruff check .` and `pytest` in `backend/`.
+  - Frontend / QA-UI: `npm run lint` and `npm run build` in `frontend/`, plus `PRD_PERLICA.md` Section 5.8 Pre-Flight Self-Audit Checklist.
+- **Constitution Check Gate**: Every `/speckit.plan` and pull request MUST pass a Constitution Check verifying Zero-Hallucination Math, HITL Atomic Approval Gating, Strict Role Boundaries, Phase-Scoped Execution, Mandatory Verification Checks, Anti-AI Slop UI compliance (when applicable), and 512 MB RAM deployability.
+- **Git Discipline**: Branch from latest `main` using `<type>/<role>-<short-feature-name>`, use Conventional Commits, sync with `main` before pushing, and merge only via Repo Owner PR approval.
 
 ## Governance
 
-- **Supremacy**: This constitution supersedes ad-hoc coding or workflow practices across the PERLICA repository and is anchored to `docs/perlica.md`.
-- **Amendments**: Any modification to core principles, HITL controls, AI math rules, or the 7-table database contract MUST be documented as a constitution amendment, reviewed by the project leads, and recorded with an updated semantic version and ISO `Last Amended` date.
+- **Supremacy**: This constitution supersedes ad-hoc coding or workflow practices across the PERLICA repository and is anchored to `PRD_PERLICA.md` (Section 0, Section 5.8, Section 7.2) and `AGENTS.md`.
+- **Amendments**: Any modification to core principles, HITL controls, zero-hallucination math rules, role boundaries, or verification gates MUST be documented as a constitution amendment, reviewed by the Repo Owner / project leads, and recorded with an updated semantic version and ISO `Last Amended` date.
 - **Versioning Policy**: Semantic versioning (`MAJOR.MINOR.PATCH`) applies:
-  - `MAJOR`: Backward-incompatible governance changes, principle removals, or redefinitions.
+  - `MAJOR`: Backward-incompatible governance changes, principle removals, or architectural redefinitions.
   - `MINOR`: New principles/sections added or materially expanded guidance.
   - `PATCH`: Clarifications, wording improvements, or non-semantic refinements.
-- **Compliance Review**: All pull requests, specification plans, and pre-release checks MUST verify compliance with Principles I–V. Any temporary deviation MUST be explicitly justified in the feature plan's Complexity Tracking table.
+- **Compliance Review**: All pull requests, specification plans, and phase completions MUST verify compliance with Principles I–V. Any temporary deviation MUST be explicitly justified in the feature plan's Complexity Tracking table.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-29 | **Last Amended**: 2026-12-29
+**Version**: 2.0.0 | **Ratified**: 2026-12-29 | **Last Amended**: 2026-12-30
