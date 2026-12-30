@@ -1,4 +1,4 @@
-"""Verifikasi JWT Supabase dan dependency `Principal`."""
+"""Supabase JWT verification (JWKS or HS256) and FastAPI Principal dependency."""
 
 from __future__ import annotations
 
@@ -24,10 +24,13 @@ class TokenVerifier:
     def __init__(self, settings: Settings) -> None:
         self._s = settings
         self._jwks = jwt.PyJWKClient(settings.supabase_jwks_url) if settings.supabase_jwks_url else None
-        if self._jwks is None and settings.supabase_jwt_secret is None:
-            raise RuntimeError("Set SUPABASE_JWKS_URL atau SUPABASE_JWT_SECRET")
 
     def verify(self, token: str) -> dict[str, Any]:
+        if self._jwks is None and self._s.supabase_jwt_secret is None:
+            raise Unauthorized(
+                "JWT verifier is not configured (set SUPABASE_JWKS_URL or SUPABASE_JWT_SECRET)"
+            )
+
         opts: dict[str, Any] = {"require": ["sub", "exp"]}
         try:
             if self._jwks is not None:
@@ -36,12 +39,18 @@ class TokenVerifier:
             else:
                 key = self._s.supabase_jwt_secret.get_secret_value()  # type: ignore[union-attr]
                 algs = ["HS256"]
-            claims = jwt.decode(token, key, algorithms=algs, audience=self._s.supabase_jwt_audience,
-                                issuer=self._s.supabase_jwt_issuer, options=opts)
+            claims = jwt.decode(
+                token,
+                key,
+                algorithms=algs,
+                audience=self._s.supabase_jwt_audience,
+                issuer=self._s.supabase_jwt_issuer or None,
+                options=opts,
+            )
         except jwt.PyJWTError as exc:
-            raise Unauthorized(f"Token tidak valid: {exc}") from exc
+            raise Unauthorized(f"Invalid token: {exc}") from exc
         if claims.get("role") not in (None, "authenticated"):
-            raise Unauthorized("Hanya token pengguna terautentikasi yang diterima")
+            raise Unauthorized("Only authenticated user tokens are accepted")
         return claims
 
 
@@ -53,13 +62,13 @@ async def current_principal(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
 ) -> Principal:
     if credentials is None or credentials.scheme.lower() != "bearer":
-        raise Unauthorized("Header Authorization: Bearer <token> wajib")
+        raise Unauthorized("Authorization: Bearer <token> header is required")
     verifier: TokenVerifier = request.app.state.verifier
     claims = verifier.verify(credentials.credentials)
     try:
         uid = UUID(claims["sub"])
     except ValueError as exc:
-        raise Unauthorized("sub bukan UUID") from exc
+        raise Unauthorized("Token subject (sub) is not a valid UUID") from exc
     return Principal(uid, claims)
 
 
