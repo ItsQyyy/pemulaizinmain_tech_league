@@ -1,6 +1,6 @@
--- HANYA UNTUK POSTGRES LOKAL / PENGUJIAN. Jangan dijalankan di Supabase Cloud:
--- Supabase Cloud sudah menyediakan role, skema auth, auth.users, dan auth.uid() secara bawaan.
--- Shim ini meniru perilaku minimal yang dibutuhkan migrasi PERLICA.
+-- LOCAL POSTGRES / TESTING ONLY. Do not run on Supabase Cloud:
+-- Supabase Cloud provides these roles, the auth schema, auth.users, and auth.uid() out of the box.
+-- This shim reproduces the minimal Supabase Auth/RLS surface required by PERLICA migrations.
 
 DO $$
 BEGIN

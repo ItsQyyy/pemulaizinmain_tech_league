@@ -1,10 +1,10 @@
 -- =============================================================================
--- PERLICA — Migrasi 0001: Skema Inti PostgreSQL 15+ & RBAC
--- Kompatibel dengan Supabase Cloud (auth.users bawaan) dan Postgres lokal (00_supabase_shim.sql).
+-- PERLICA — Migration 0001: Core PostgreSQL 15+ Schema & RBAC
+-- Compatible with Supabase Cloud (built-in auth.users) and local Postgres (00_supabase_shim.sql).
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
--- 1. Identitas & RBAC (terhubung ke auth.users Supabase; tanpa tabel social_account)
+-- 1. Identity & RBAC (linked to Supabase auth.users; no social_account table)
 -- -----------------------------------------------------------------------------
 CREATE TABLE public.users (
   id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -26,15 +26,15 @@ CREATE TABLE public.user_roles (
   PRIMARY KEY (user_id, role_code)
 );
 
--- Seed 4 role standar PERLICA
+-- Seed the 4 standard PERLICA roles
 INSERT INTO public.roles (code, description) VALUES
-  ('owner', 'Pemilik Usaha: akses penuh analitik, buku besar, audit, dan otorisasi approve/reject.'),
-  ('ops_manager', 'Manajer Operasional: unggah transaksi, klarifikasi baris ambigu, analitik, dan otorisasi approve/reject.'),
-  ('finance_staff', 'Staf Keuangan: unggah transaksi serta akses baca buku besar, analitik arus kas, dan audit (tanpa hak approve/reject).'),
-  ('field_staff', 'Petugas Lapangan: unggah transaksi lapangan dan pantau status validasi unggahan sendiri.')
+  ('owner', 'Business Owner: full access to analytics, ledger, audit logs, and approve/reject authorization.'),
+  ('ops_manager', 'Operations Manager: transaction upload, ambiguous row clarification, analytics, and approve/reject authorization.'),
+  ('finance_staff', 'Finance Staff: transaction upload and read access to ledger, cashflow insights, and audit logs (no approve/reject rights).'),
+  ('field_staff', 'Field Staff: field transaction upload and status tracking for own uploads only.')
 ON CONFLICT (code) DO UPDATE SET description = EXCLUDED.description;
 
--- Trigger pembaruan updated_at pada public.users
+-- Trigger to maintain updated_at on public.users
 CREATE OR REPLACE FUNCTION public.set_updated_at()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -51,7 +51,7 @@ CREATE TRIGGER trg_users_set_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
 
--- Trigger sinkronisasi otomatis auth.users -> public.users + default role 'field_staff'
+-- Trigger to automatically sync auth.users -> public.users with default role 'field_staff'
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -68,7 +68,7 @@ BEGIN
       NULLIF(trim(NEW.raw_user_meta_data ->> 'full_name'), ''),
       NULLIF(trim(NEW.raw_user_meta_data ->> 'name'), ''),
       NULLIF(split_part(v_email, '@', 1), ''),
-      'Pengguna PERLICA'
+      'PERLICA User'
     ),
     100
   );
@@ -98,7 +98,7 @@ CREATE TRIGGER on_auth_user_created
   EXECUTE FUNCTION public.handle_new_auth_user();
 
 -- -----------------------------------------------------------------------------
--- 2. Transaksi Lapangan (mendukung baris mentah rusak & ambigu sebelum self-healing)
+-- 2. Field Transactions (supports incomplete/raw and ambiguous rows before self-healing)
 -- -----------------------------------------------------------------------------
 CREATE TABLE public.transactions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -131,7 +131,7 @@ CREATE TABLE public.transactions (
 );
 
 -- -----------------------------------------------------------------------------
--- 3. Buku Besar / Ledger (Double-Entry Bookkeeping: 1 transaksi dapat memiliki multi baris)
+-- 3. General Ledger (Double-Entry Bookkeeping: one transaction can have multiple lines)
 -- -----------------------------------------------------------------------------
 CREATE TABLE public.ledger (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -151,7 +151,7 @@ CREATE TABLE public.ledger (
 );
 
 -- -----------------------------------------------------------------------------
--- 4. Ringkasan Diagnostik Arus Kas (Growth / Downturn & Causal Insight)
+-- 4. Cashflow Insights (Growth / Downturn & Causal Diagnostics)
 -- -----------------------------------------------------------------------------
 CREATE TABLE public.cashflow_insights (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -170,7 +170,7 @@ CREATE TABLE public.cashflow_insights (
 );
 
 -- -----------------------------------------------------------------------------
--- 5. Antrean Persetujuan Manusia (Human-in-the-Loop Approval Gate)
+-- 5. Pending Actions Queue (Human-in-the-Loop Approval Gate)
 -- -----------------------------------------------------------------------------
 CREATE TABLE public.pending_actions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -190,7 +190,7 @@ CREATE TABLE public.pending_actions (
 );
 
 -- -----------------------------------------------------------------------------
--- 6. Memori Episodik (Pemetaan Kata Kunci -> Kategori, Unik Case-Insensitive)
+-- 6. Episodic Memory (Keyword -> Category Rules, Case-Insensitive Unique)
 -- -----------------------------------------------------------------------------
 CREATE TABLE public.episodic_memory (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -207,7 +207,7 @@ CREATE UNIQUE INDEX episodic_memory_keyword_lower_uidx
   ON public.episodic_memory (lower(trim(keyword)));
 
 -- -----------------------------------------------------------------------------
--- 7. Jejak Audit Tata Kelola (Immutable Audit Trail)
+-- 7. Governance Audit Logs (Immutable Audit Trail)
 -- -----------------------------------------------------------------------------
 CREATE TABLE public.audit_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -225,7 +225,7 @@ CREATE TABLE public.audit_logs (
 );
 
 -- -----------------------------------------------------------------------------
--- 8. Indeks Pencarian Utama
+-- 8. Core Query Indexes
 -- -----------------------------------------------------------------------------
 CREATE INDEX idx_user_roles_role_code
   ON public.user_roles (role_code);
@@ -255,19 +255,19 @@ CREATE INDEX idx_audit_logs_created_at
   ON public.audit_logs (created_at DESC);
 
 -- -----------------------------------------------------------------------------
--- 9. Komentar Dokumentasi Skema (Standar PostgreSQL)
+-- 9. Schema Documentation Comments (Standard PostgreSQL)
 -- -----------------------------------------------------------------------------
-COMMENT ON TABLE public.users IS 'Profil pengguna PERLICA yang disinkronkan dengan auth.users Supabase.';
-COMMENT ON TABLE public.roles IS 'Daftar role RBAC PERLICA (owner, ops_manager, finance_staff, field_staff).';
-COMMENT ON TABLE public.user_roles IS 'Relasi many-to-many pengguna terhadap role RBAC.';
-COMMENT ON TABLE public.transactions IS 'Data transaksi mentah lapangan dan hasil pembersihan Data Engineer Agent.';
-COMMENT ON COLUMN public.transactions.raw_data IS 'Salinan utuh baris mentah CSV/Excel sebelum self-healing.';
-COMMENT ON COLUMN public.transactions.raw_amount IS 'Teks nominal mentah berantakan sebelum dinormalisasi ke numeric(15,2).';
-COMMENT ON COLUMN public.transactions.validation_status IS 'Status siklus data: raw | cleaned | ambiguous | duplicate | verified | rejected.';
-COMMENT ON COLUMN public.transactions.cleaning_notes IS 'Catatan perbaikan atau alasan ambiguitas dari Data Engineer Agent.';
-COMMENT ON TABLE public.ledger IS 'Jurnal buku besar double-entry; setiap journal_id wajib memiliki total debit = total kredit.';
-COMMENT ON COLUMN public.ledger.journal_id IS 'Pengelompokan baris debit dan kredit dalam satu entri jurnal akuntansi.';
-COMMENT ON TABLE public.cashflow_insights IS 'Ringkasan arus kas periodik, laju growth/downturn, dan atribusi sebab-akibat dari Economist Agent.';
-COMMENT ON TABLE public.pending_actions IS 'Antrean Human-in-the-Loop (WAITING_APPROVAL) sebelum eksekusi permanen ke buku besar atau kebijakan.';
-COMMENT ON TABLE public.episodic_memory IS 'Aturan kategorisasi kata kunci hasil klarifikasi manusia (unik secara case-insensitive).';
-COMMENT ON TABLE public.audit_logs IS 'Catatan kronologis permanen seluruh aksi agen AI dan otorisasi manusia.';
+COMMENT ON TABLE public.users IS 'PERLICA user profiles synchronized with Supabase auth.users.';
+COMMENT ON TABLE public.roles IS 'PERLICA RBAC role catalog (owner, ops_manager, finance_staff, field_staff).';
+COMMENT ON TABLE public.user_roles IS 'Many-to-many mapping between users and RBAC roles.';
+COMMENT ON TABLE public.transactions IS 'Raw field transaction rows and cleaned outputs from the Data Engineer Agent.';
+COMMENT ON COLUMN public.transactions.raw_data IS 'Unmodified raw CSV/Excel row payload stored prior to self-healing.';
+COMMENT ON COLUMN public.transactions.raw_amount IS 'Original messy currency string prior to numeric(15,2) normalization.';
+COMMENT ON COLUMN public.transactions.validation_status IS 'Row lifecycle status: raw | cleaned | ambiguous | duplicate | verified | rejected.';
+COMMENT ON COLUMN public.transactions.cleaning_notes IS 'Normalization notes or ambiguity reasons recorded by the Data Engineer Agent.';
+COMMENT ON TABLE public.ledger IS 'Double-entry accounting ledger; each journal_id must satisfy total debit = total credit.';
+COMMENT ON COLUMN public.ledger.journal_id IS 'Groups balanced debit and credit lines belonging to the same accounting journal entry.';
+COMMENT ON TABLE public.cashflow_insights IS 'Periodic cashflow summaries, growth/downturn rates, and causal diagnostics from the Economist Agent.';
+COMMENT ON TABLE public.pending_actions IS 'Human-in-the-Loop approval queue (WAITING_APPROVAL) gating permanent ledger or policy changes.';
+COMMENT ON TABLE public.episodic_memory IS 'Human-confirmed keyword-to-category mapping rules (case-insensitive unique per keyword).';
+COMMENT ON TABLE public.audit_logs IS 'Chronological governance audit trail of AI agent actions and human authorizations.';

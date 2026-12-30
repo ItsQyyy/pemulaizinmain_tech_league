@@ -1,5 +1,5 @@
-# Postgres lokal untuk pengembangan dan pengujian PERLICA.
-# Menggunakan postgres:16 standar (PERLICA tidak membutuhkan pgvector) dengan shim Supabase Auth/RLS.
+# Local Postgres for PERLICA development and testing.
+# Uses standard postgres:16-alpine (PERLICA does not require pgvector) with a local Supabase Auth/RLS shim.
 name: perlica-local
 services:
   postgres:
