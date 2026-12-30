@@ -1,18 +1,18 @@
-# Postgres lokal + pgvector untuk pengembangan dan tes spike. Terpisah dari docker-compose.yml root.
-name: bersama-spike
+# Local Postgres for PERLICA development and testing.
+# Uses standard postgres:16-alpine (PERLICA does not require pgvector) with a local Supabase Auth/RLS shim.
+name: perlica-local
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: postgres:16-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: bersama
-    command: ["postgres", "-c", "wal_level=logical"]
+      POSTGRES_DB: perlica
     ports: ["54329:5432"]
     volumes:
       - ./supabase/local/00_supabase_shim.sql:/docker-entrypoint-initdb.d/00_shim.sql:ro
-      - ./supabase/migrations/20261125000000_init.sql:/docker-entrypoint-initdb.d/10_init.sql:ro
+      - ./supabase/migrations/0001_init_perlica_schema.sql:/docker-entrypoint-initdb.d/01_init_perlica.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d bersama"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d perlica"]
       interval: 3s
       retries: 20
