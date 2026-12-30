@@ -1,5 +1,5 @@
-"""Feature modules untuk BERSAMA API (Vertical Slice / Feature-based architecture)."""
+"""PERLICA feature modules."""
 
-from app.features import agents, auth, brain, checks, credits, health, messages, passport, teams
+from app.features import auth, health
 
-__all__ = ["agents", "auth", "brain", "checks", "credits", "health", "messages", "passport", "teams"]
+__all__ = ["auth", "health"]
