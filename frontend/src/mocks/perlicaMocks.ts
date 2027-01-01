@@ -697,3 +697,87 @@ export const fallbackAiProviderSettings: AiProviderSettings = {
   isConfigured: true,
   updatedAt: '2026-12-31T08:50:00+07:00',
 }
+
+export interface AiProviderConfigPayload {
+  primaryProvider: 'google'
+  primaryModel: string
+  primaryKeyConfigured: boolean
+  fallbackEnabled: boolean
+  fallbackProvider: 'groq'
+  fallbackModel: string
+  fallbackKeyConfigured: boolean
+  requestTimeoutSeconds: number
+  maxSelfHealingRetries: number
+  updatedAt: string | null
+}
+
+export interface AiProviderProbeStatus {
+  provider: string
+  model: string
+  reachable: boolean
+  latencyMs: number
+  message: string
+}
+
+export interface AiProviderTestResult {
+  checkedAt: string
+  primary: AiProviderProbeStatus
+  fallback: AiProviderProbeStatus & { enabled: boolean }
+}
+
+export const PRIMARY_GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-2.5-flash',
+] as const
+
+export const FALLBACK_GROQ_MODELS = [
+  'openai/gpt-oss-120b',
+] as const
+
+export const aiProviderConfigMock: AiProviderConfigPayload = {
+  primaryProvider: 'google',
+  primaryModel: 'gemini-2.5-flash',
+  primaryKeyConfigured: true,
+  fallbackEnabled: true,
+  fallbackProvider: 'groq',
+  fallbackModel: 'openai/gpt-oss-120b',
+  fallbackKeyConfigured: true,
+  requestTimeoutSeconds: 25,
+  maxSelfHealingRetries: 2,
+  updatedAt: '2026-12-31T08:50:00+07:00',
+}
+
+export function buildMockAiProviderTestResult(
+  config: Pick<
+    AiProviderConfigPayload,
+    'primaryModel' | 'primaryKeyConfigured' | 'fallbackEnabled' | 'fallbackModel' | 'fallbackKeyConfigured'
+  >,
+): AiProviderTestResult {
+  const primaryReachable = config.primaryKeyConfigured
+  const fallbackReachable = config.fallbackEnabled && config.fallbackKeyConfigured
+
+  return {
+    checkedAt: new Date().toISOString(),
+    primary: {
+      provider: 'Google Gemini',
+      model: config.primaryModel,
+      reachable: primaryReachable,
+      latencyMs: primaryReachable ? 318 : 0,
+      message: primaryReachable
+        ? 'Server API key verified and model responded within guardrail timeout.'
+        : 'Server API key is not configured for Google Gemini.',
+    },
+    fallback: {
+      provider: 'Groq',
+      model: config.fallbackModel,
+      enabled: config.fallbackEnabled,
+      reachable: fallbackReachable,
+      latencyMs: fallbackReachable ? 142 : 0,
+      message: !config.fallbackEnabled
+        ? 'Automatic fallback is disabled in workspace settings.'
+        : fallbackReachable
+          ? 'Low-latency fallback model is reachable.'
+          : 'Server API key is not configured for Groq.',
+    },
+  }
+}
