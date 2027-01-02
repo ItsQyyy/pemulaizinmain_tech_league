@@ -1,9 +1,13 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
+export const isDemoMode =
+  (import.meta.env.VITE_DEMO_MODE ?? '').trim().toLowerCase() === 'true'
+
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? '').trim()
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim()
 
 export const isSupabaseConfigured = Boolean(
+  !isDemoMode &&
   supabaseUrl &&
     supabaseAnonKey &&
     !supabaseUrl.includes('<project-ref>') &&
