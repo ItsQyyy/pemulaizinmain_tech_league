@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect } from 'react'
 import {
   BrowserRouter,
   Link,
@@ -8,12 +8,9 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom'
-import { EmptyState } from './components/shared/EmptyState'
-import { PageHeader } from './components/shared/PageHeader'
-import { Card } from './components/ui/Card'
 import { WorkspaceLayout } from './components/features/layout/WorkspaceLayout'
-import { AuthProvider } from './hooks/AuthProvider'
-import { useAuth } from './hooks/authContext'
+import { RoleGuard } from './components/features/auth/RoleGuard'
+import { AuthProvider, useAuth } from './hooks/useAuth'
 import { useTheme } from './hooks/useTheme'
 import { buttonStyles } from './lib/buttonStyles'
 import { AiOpsPage } from './pages/AiOpsPage'
@@ -31,46 +28,7 @@ import type { UserRole } from './types/contracts'
 
 const ANALYSIS_ROLES: UserRole[] = ['owner', 'ops_manager', 'finance_staff']
 const ALL_ROLES: UserRole[] = ['owner', 'ops_manager', 'finance_staff', 'field_staff']
-const OWNER_ONLY: UserRole[] = ['owner']
-
-function RoleGuard({
-  allowed,
-  children,
-}: {
-  allowed: UserRole[]
-  children: ReactNode
-}) {
-  const { profile } = useAuth()
-  const userRoles = profile?.roles ?? []
-  const hasAccess = userRoles.some((role) => allowed.includes(role))
-
-  if (!hasAccess) {
-    const fallbackPath =
-      profile?.primary_role === 'field_staff' ? '/transactions' : '/overview'
-    return (
-      <div className="page-content">
-        <PageHeader
-          description="Your current workspace role does not include permission to open this view."
-          eyebrow="Access restricted"
-          title="Access restricted"
-        />
-        <Card>
-          <EmptyState
-            description="Contact your Business Owner if you need additional workspace permissions."
-            title="Insufficient role permissions"
-            action={
-              <Link className={buttonStyles('secondary')} to={fallbackPath}>
-                Return to allowed workspace
-              </Link>
-            }
-          />
-        </Card>
-      </div>
-    )
-  }
-
-  return <>{children}</>
-}
+const SETTINGS_ROLES: UserRole[] = ['owner', 'ops_manager']
 
 function NotFoundPage() {
   return (
@@ -203,7 +161,7 @@ function AppRoutes() {
       >
         <Route
           element={
-            <RoleGuard allowed={ANALYSIS_ROLES}>
+            <RoleGuard allowed={ANALYSIS_ROLES} fallback="/transactions">
               <OverviewPage />
             </RoleGuard>
           }
@@ -219,7 +177,7 @@ function AppRoutes() {
         />
         <Route
           element={
-            <RoleGuard allowed={ANALYSIS_ROLES}>
+            <RoleGuard allowed={ANALYSIS_ROLES} fallback="/transactions">
               <AiOpsPage />
             </RoleGuard>
           }
@@ -227,7 +185,7 @@ function AppRoutes() {
         />
         <Route
           element={
-            <RoleGuard allowed={ANALYSIS_ROLES}>
+            <RoleGuard allowed={ANALYSIS_ROLES} fallback="/transactions">
               <WhatIfPage />
             </RoleGuard>
           }
@@ -235,7 +193,7 @@ function AppRoutes() {
         />
         <Route
           element={
-            <RoleGuard allowed={ANALYSIS_ROLES}>
+            <RoleGuard allowed={ANALYSIS_ROLES} fallback="/transactions">
               <ApprovalsPage />
             </RoleGuard>
           }
@@ -243,7 +201,7 @@ function AppRoutes() {
         />
         <Route
           element={
-            <RoleGuard allowed={ANALYSIS_ROLES}>
+            <RoleGuard allowed={ANALYSIS_ROLES} fallback="/transactions">
               <LedgerPage />
             </RoleGuard>
           }
@@ -251,7 +209,7 @@ function AppRoutes() {
         />
         <Route
           element={
-            <RoleGuard allowed={ANALYSIS_ROLES}>
+            <RoleGuard allowed={ANALYSIS_ROLES} fallback="/transactions">
               <AuditPage />
             </RoleGuard>
           }
@@ -259,7 +217,7 @@ function AppRoutes() {
         />
         <Route
           element={
-            <RoleGuard allowed={OWNER_ONLY}>
+            <RoleGuard allowed={SETTINGS_ROLES} fallback="/overview">
               <SettingsPage />
             </RoleGuard>
           }
