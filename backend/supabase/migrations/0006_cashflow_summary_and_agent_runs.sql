@@ -1,5 +1,5 @@
 -- =============================================================================
--- PERLICA — Migration 0005: Cashflow Summary View & Agent Runs Trace Table
+-- PERLICA — Migration 0006: Cashflow Summary View & Agent Runs Trace Table
 -- Keeps Render 512 MB RAM usage low by aggregating monthly category totals in Postgres
 -- and persists Glass-Box SSE trace events across container restarts.
 -- =============================================================================

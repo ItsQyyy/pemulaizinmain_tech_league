@@ -1,7 +1,9 @@
 -- =============================================================================
--- PERLICA — Migration 0006: Immutable Audit & Ledger Triggers + FK Index Audit
+-- PERLICA — Migration 0007: Immutable Audit & Ledger Triggers + FK Index Audit
 -- Enforces append-only governance on public.audit_logs and public.ledger.
 -- Accounting corrections must occur via new reversing journal entries through HITL.
+-- Note: (transaction_date, amount) deduplication index is already created by
+-- 0004_upload_batches_and_memory_lookup.sql (idx_transactions_dedup_lookup).
 -- =============================================================================
 
 -- 1. Append-only protection trigger for public.audit_logs
@@ -47,6 +49,3 @@ CREATE INDEX IF NOT EXISTS idx_pending_actions_reviewed_by
 
 CREATE INDEX IF NOT EXISTS idx_audit_logs_action_id
   ON public.audit_logs (action_id);
-
-CREATE INDEX IF NOT EXISTS idx_transactions_date_amount
-  ON public.transactions (transaction_date, amount);
