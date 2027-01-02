@@ -1,0 +1,133 @@
+import type { BatchSummaryData, ComparisonRow, RawCsvRow } from './types'
+
+export const SAMPLE_CSV = [
+  'transaction_date,description,category,raw_amount,transaction_type',
+  '2026-12-30,"PT Sumber Makmur - Arabica Beans",COGS,"Rp 14,4jt",expense',
+  '2026-12-30,"CV Mitra Kemas - Cup Packaging",,"6.850.000,-",expense',
+  '29/12/2026,"QRIS Settlement - Kemang Outlet",Retail Sales,"+8,420,000.00",income',
+  '2026-12-29,"GrabFood Platform Fee Adjustment",Platform Fee,IDR 640000,expense',
+  '2026-12-28,"PLN Persero - Kemang Electricity",Utilities,3500k,expense',
+  '2026-12-28,"GoFood Merchant Payout #441",Delivery Sales,11290000,income',
+].join('\r\n')
+
+export const SAMPLE_RAW_ROWS: RawCsvRow[] = [
+  {
+    transaction_date: '2026-12-30',
+    description: 'PT Sumber Makmur - Arabica Beans',
+    category: 'COGS',
+    raw_amount: 'Rp 14,4jt',
+    transaction_type: 'expense',
+  },
+  {
+    transaction_date: '2026-12-30',
+    description: 'CV Mitra Kemas - Cup Packaging',
+    category: '',
+    raw_amount: '6.850.000,-',
+    transaction_type: 'expense',
+  },
+  {
+    transaction_date: '29/12/2026',
+    description: 'QRIS Settlement - Kemang Outlet',
+    category: 'Retail Sales',
+    raw_amount: '+8,420,000.00',
+    transaction_type: 'income',
+  },
+  {
+    transaction_date: '2026-12-29',
+    description: 'GrabFood Platform Fee Adjustment',
+    category: 'Platform Fee',
+    raw_amount: 'IDR 640000',
+    transaction_type: 'expense',
+  },
+  {
+    transaction_date: '2026-12-28',
+    description: 'PLN Persero - Kemang Electricity',
+    category: 'Utilities',
+    raw_amount: '3500k',
+    transaction_type: 'expense',
+  },
+  {
+    transaction_date: '2026-12-28',
+    description: 'GoFood Merchant Payout #441',
+    category: 'Delivery Sales',
+    raw_amount: '11290000',
+    transaction_type: 'income',
+  },
+]
+
+export const SAMPLE_COMPARISON_ROWS: ComparisonRow[] = [
+  {
+    id: 'sample-cleaned-arabica',
+    date: '2026-12-30',
+    description: 'PT Sumber Makmur - Arabica Beans',
+    cleaningNotes: 'Normalized rupiah shorthand and removed extra whitespace.',
+    category: 'COGS',
+    rawAmount: 'Rp 14,4jt',
+    normalizedAmount: 14_400_000,
+    transactionType: 'expense',
+    status: 'Cleaned',
+  },
+  {
+    id: 'sample-ambiguous-packaging',
+    date: '2026-12-30',
+    description: 'CV Mitra Kemas - Cup Packaging',
+    cleaningNotes: 'Unit price is above the usual range. Routed for review.',
+    category: 'Packaging',
+    rawAmount: '6.850.000,-',
+    normalizedAmount: 6_850_000,
+    transactionType: 'expense',
+    status: 'Ambiguous',
+  },
+  {
+    id: 'sample-cleaned-qris',
+    date: '2026-12-29',
+    description: 'QRIS Settlement - Kemang Outlet',
+    cleaningNotes: 'Converted the date to ISO 8601 and normalized the amount.',
+    category: 'Retail Sales',
+    rawAmount: '+8,420,000.00',
+    normalizedAmount: 8_420_000,
+    transactionType: 'income',
+    status: 'Cleaned',
+  },
+  {
+    id: 'sample-duplicate-grabfood',
+    date: '2026-12-29',
+    description: 'GrabFood Platform Fee Adjustment',
+    cleaningNotes: 'Duplicate entry detected and excluded from the ledger.',
+    category: 'Platform Fee',
+    rawAmount: 'IDR 640000',
+    normalizedAmount: 640_000,
+    transactionType: 'expense',
+    status: 'Duplicate',
+  },
+  {
+    id: 'sample-ambiguous-pln',
+    date: '2026-12-28',
+    description: 'PLN Persero - Kemang Electricity',
+    cleaningNotes: 'Meter reference is missing. Waiting for confirmation.',
+    category: 'Utilities',
+    rawAmount: '3500k',
+    normalizedAmount: 3_500_000,
+    transactionType: 'expense',
+    status: 'Ambiguous',
+  },
+  {
+    id: 'sample-verified-gofood',
+    date: '2026-12-28',
+    description: 'GoFood Merchant Payout #441',
+    cleaningNotes: 'Matched the clean input against the bank statement.',
+    category: 'Delivery Sales',
+    rawAmount: '11290000',
+    normalizedAmount: 11_290_000,
+    transactionType: 'income',
+    status: 'Verified',
+  },
+]
+
+export const SAMPLE_BATCH_SUMMARY: BatchSummaryData = {
+  totalRows: 6,
+  cleaned: 2,
+  ambiguous: 2,
+  duplicates: 1,
+  retries: 1,
+}
