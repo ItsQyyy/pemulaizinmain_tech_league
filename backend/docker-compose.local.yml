@@ -15,6 +15,9 @@ services:
       - ./supabase/migrations/0002_ai_providers.sql:/docker-entrypoint-initdb.d/02_ai_providers.sql:ro
       - ./supabase/migrations/0003_rls_and_rbac_helpers.sql:/docker-entrypoint-initdb.d/03_rls_and_rbac.sql:ro
       - ./supabase/migrations/0004_upload_batches_and_memory_lookup.sql:/docker-entrypoint-initdb.d/04_upload_batches.sql:ro
+      - ./supabase/migrations/0005_atomic_approval_and_no_auto_role.sql:/docker-entrypoint-initdb.d/05_atomic_approval.sql:ro
+      - ./supabase/migrations/0006_cashflow_summary_and_agent_runs.sql:/docker-entrypoint-initdb.d/06_cashflow_and_runs.sql:ro
+      - ./supabase/migrations/0007_immutable_audit_and_ledger_triggers.sql:/docker-entrypoint-initdb.d/07_immutable_triggers.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d perlica"]
       interval: 3s

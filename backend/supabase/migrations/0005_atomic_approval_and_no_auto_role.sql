@@ -1,9 +1,10 @@
 -- =============================================================================
--- PERLICA — Migration 0004: Atomic Approval RPCs & No Auto-Role on Signup
+-- PERLICA — Migration 0005: Atomic Approval RPCs & No Auto-Role on Signup
 -- Depends on:
 --   0001_init_perlica_schema.sql
 --   0002_ai_providers.sql
 --   0003_rls_and_rbac_helpers.sql
+--   0004_upload_batches_and_memory_lookup.sql
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
